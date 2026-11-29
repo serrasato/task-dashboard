@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Task Dashboard v15</title>
+<title>Task Dashboard v16</title>
 <style>
   :root{
     --bg:#f6f7f8;
@@ -688,6 +688,11 @@
     grid-template-columns:repeat(4,minmax(0,1fr));
     gap:12px;
   }
+  .priority-lanes{
+    display:grid;
+    grid-template-columns:repeat(3,minmax(0,1fr));
+    gap:12px;
+  }
 
   .task-lane{
     min-width:0;
@@ -700,6 +705,9 @@
   .task-lane[data-genre="MTG"]{border-top-color:#7456a5}
   .task-lane[data-genre="スキルアップ"]{border-top-color:#387b63}
   .task-lane[data-genre="私用"]{border-top-color:#a85b30}
+  .task-lane[data-priority="高"]{border-top-color:#b74444}
+  .task-lane[data-priority="中"]{border-top-color:#ad7900}
+  .task-lane[data-priority="低"]{border-top-color:#39785a}
 
   .task-lane-heading{
     margin:0 0 10px;
@@ -711,7 +719,7 @@
   .task-lane .task-check{margin-top:11px}
   .task-lane .task-summary{padding:9px;gap:6px}
   .task-lane .task-name{font-size:14px;white-space:normal}
-  .task-lane .task-genre{display:none}
+  .task-lane .task-genre,.priority-lanes .task-priority{display:none}
   .task-lane .task-name,.task-lane .task-meta,.task-lane .memo{overflow-wrap:anywhere}
 
   .task-list-empty{
@@ -874,6 +882,14 @@
 
   @media (max-width:540px){
     .task-lanes{grid-template-columns:minmax(0,1fr)}
+    .priority-lanes{gap:6px}
+    .priority-lanes .task-lane{padding:5px}
+    .priority-lanes .task-row{gap:3px}
+    .priority-lanes .task-check{width:14px;height:14px;margin:7px 0 0}
+    .priority-lanes .task-summary,.priority-lanes .task-body{padding:5px}
+    .priority-lanes .arrow{display:none}
+    .priority-lanes .task-name{font-size:13px}
+    .priority-lanes .task-buttons .btn{padding:4px;font-size:11px}
   }
 
   @media (max-width:700px){
@@ -1156,7 +1172,7 @@
   const SUPABASE_PROJECT_URL = "https://zipmuzzbxbbxaahuplxy.supabase.co";
   const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_nGGMNnJyBxp7H-_sOv5jqw_cgosIHLT";
   const syncConfigured = SUPABASE_PROJECT_URL !== "ここにProject URL" ||
-    SUPABASE_PUBLISHABLE_KEY !== "sb_publishable_nGGMNnJyBxp7H-_sOv5jqw_cgosIHLT";
+    SUPABASE_PUBLISHABLE_KEY !== "ここにPublishable key";
   const STORAGE_KEY = "simple_tasks_v2";
   const TIMELINE_STORAGE_KEY = "task_dashboard_timeline_v1";
   const CATEGORY_STORAGE_KEY = "task_dashboard_categories_v1";
@@ -1579,7 +1595,7 @@
 
     const meta = compact
       ? `${icon} ${escapeHtml(task.p)} ${task.m ? "📝" : ""}`
-      : `<span class="task-genre">${escapeHtml(categoryName(task.g))}　</span>${icon} ${escapeHtml(task.p)}　${task.d ? "📅 " + escapeHtml(task.d) : ""} ${task.m ? "📝" : ""} ${repeatIcon} ${overdue ? "🚨期限切れ" : ""}`;
+      : `<span class="task-genre">${escapeHtml(categoryName(task.g))}　</span><span class="task-priority">${icon} ${escapeHtml(task.p)}　</span>${task.d ? "📅 " + escapeHtml(task.d) : ""} ${task.m ? "📝" : ""} ${repeatIcon} ${overdue ? "🚨期限切れ" : ""}`;
 
     return `
       <div class="task-row">
@@ -1710,7 +1726,17 @@
       selectedGenre === "all" ? "すべてのタスク" : categoryName(selectedGenre) + "のタスク";
 
     if (selectedGenre !== "all") {
-      el("items").innerHTML = taskRows(visible);
+      const groups = {高:[], 中:[], 低:[]};
+      for (const task of visible) {
+        const priority = Object.hasOwn(groups, task.p) ? task.p : "中";
+        groups[priority].push(task);
+      }
+      const lanes = Object.entries(groups).map(([priority, group], index) => `
+        <section class="task-lane" data-priority="${priority}" aria-labelledby="priority-heading-${index}">
+          <h3 class="task-lane-heading" id="priority-heading-${index}">${priority}</h3>
+          ${taskRows(group)}
+        </section>`).join("");
+      el("items").innerHTML = `<div class="priority-lanes">${lanes}</div>`;
       return;
     }
 
